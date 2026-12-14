@@ -27,8 +27,10 @@ It's a single self-contained page — no install, no build step.
 | **Caption** | Up to 12 characters rendered into the lower photo (dark text with a white halo, so it stays legible on any background). It's part of the lithophane — it shows when backlit. |
 | **Invert** | Swap light/dark (use for negatives or dark backgrounds). |
 | **Hanging hoop** | Toggle the bail at the top. Capped so it's never deeper than the rim. |
-| **Display stand** | Enables a second **Download Stand** button — a separate slotted base, sized to the current diameter and thickness, that the disc drops into so it stands upright. |
+| **Display stand** | Enables a second **Download Stand** button — a separate tapered-plinth base (sloped sides), sized to the current diameter and thickness, that the disc drops into so it stands upright. |
 | **Stand slot fit** | Slot clearance added to the disc thickness, 0.1–1.0 mm (default 0.4). Lower = tighter grip; raise it if the disc won't seat, lower it if it's wobbly. Tune to your printer. |
+| **Stand lean** | Backward lean of the stand, 0–20° (default 9). The base stays flat; the slot tilts so the disc leans back. |
+| **Stand text** | Up to 16 characters embossed (raised) on the sloped front face of the stand — a name, date, or message. |
 | **Backlit preview** | Simulate the lit-up look in the viewer. |
 
 Portraits and high-contrast photos work best. Busy, low-contrast images turn to mush.
@@ -66,8 +68,9 @@ overlapping solids automatically, so it prints as one piece. If your slicer flag
 - **With the stand:** the stand is a **separate STL**. Print it on its own — it's already oriented
   base-down, so it needs no supports; normal 0.2 mm layers and ~15–20% infill are fine. Print the
   ornament flat as above, then drop the disc into the slot (clearance is set by the **Stand slot fit**
-  slider, default 0.4 mm; the disc wedges on the two end corners and sits at a slight ~9° backward
-  lean for stability and viewing angle). Sit the pair on a windowsill with
+  slider, default 0.4 mm; the disc wedges on the two end corners and sits at the backward lean set by
+  the **Stand lean** slider). Any **Stand text** prints as raised lettering on the front — no supports
+  needed, it faces up-and-out. Sit the pair on a windowsill with
   daylight behind, or in front of an LED tealight, for the backlit glow.
 
 ## How it's built

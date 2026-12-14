@@ -252,9 +252,20 @@
         <input type="text" id="text" maxlength="12" placeholder="e.g. Noël 2026">
       </div>
 
+      <div class="row">
+        <div class="field">
+          <label>Stand slot fit <span class="val" id="vClear">0.40 mm</span></label>
+          <input type="range" id="clear" min="0.1" max="1" step="0.05" value="0.4">
+        </div>
+        <div class="field">
+          <label>Stand lean <span class="val" id="vLean">9°</span></label>
+          <input type="range" id="lean" min="0" max="20" step="1" value="9">
+        </div>
+      </div>
+
       <div class="field">
-        <label>Stand slot fit <span class="val" id="vClear">0.40 mm</span></label>
-        <input type="range" id="clear" min="0.1" max="1" step="0.05" value="0.4">
+        <label>Stand text <span class="val" id="vStd">0 / 16</span></label>
+        <input type="text" id="standtext" maxlength="16" placeholder="raised text on the stand">
       </div>
 
       <div class="toggles">
@@ -309,11 +320,13 @@ const exportBtn = $('export'), exportStandBtn = $('exportStand'), hint = $('hint
 
 const ctrls = {
   dia: $('dia'), tmin: $('tmin'), tmax: $('tmax'), border: $('border'),
-  gamma: $('gamma'), res: $('res'), clear: $('clear'), invert: $('invert'), hoop: $('hoop'),
+  gamma: $('gamma'), res: $('res'), clear: $('clear'), lean: $('lean'), invert: $('invert'), hoop: $('hoop'),
   stand: $('stand'), backlit: $('backlit')
 };
 const textInput = $('text');
-const STAND_LEAN = 9 * Math.PI / 180;   // backward lean of the stand slot (and the seated disc)
+const standTextInput = $('standtext');
+const stdTxtCanvas = document.createElement('canvas');          // offscreen buffer for stand lettering
+const tctx = stdTxtCanvas.getContext('2d', { willReadFrequently: true });
 
 // ---------- image sampling buffer ----------
 const SRC_N = 700;                 // square luminance buffer size
@@ -507,33 +520,39 @@ function buildStand() {
   const g = tmax + (+ctrls.clear.value);      // slot gap — clearance fit over disc thickness
   const Lx = Math.max(dia * 0.55, 20);        // slot length
   const endW = 8, wallT = 11, f = 3;          // end-cap width, wall thickness, floor thickness
+  const tf = 0.3;                             // side taper — footprint shrinks toward the top
   const dyc = Math.sqrt(Math.max(R * R - (Lx / 2) * (Lx / 2), 0)); // disc-centre to contact
   const pocket = (R - dyc) + 4;               // slot depth: disc wedges on corners w/ ~4mm clearance
   const Htop = f + pocket;                    // wall top height
-  const Bx = Lx + 2 * endW;                   // base width  (X)
-  const By = g + 2 * wallT;                   // base depth  (Y, front-back stability)
+  const Bx = Lx + 2 * endW, By = g + 2 * wallT; // base footprint at z=0
 
-  // The slot leans back: its centre drifts toward +Y (back) as it rises. Base stays flat.
-  const s = Math.tan(STAND_LEAN);
-  const yc = z => s * (z - f);
+  const lean = (+ctrls.lean.value) * Math.PI / 180;
+  const s = Math.tan(lean);
+  const yc = z => s * (z - f);                            // slot centre leans toward +Y as it rises
+  const outerX = z => Lx / 2 + endW * (1 - tf * z / Htop); // sloped sides (narrower at the top)
+  const outerY = z => g / 2 + wallT * (1 - tf * z / Htop);
 
   const pos = [];
   const push = (x, y, z) => pos.push(x, y, z);
   const e = 0.05;                             // tiny overlaps so the parts fuse as one solid
   const quad = (a, b, c, d) => { push(...a); push(...b); push(...c); push(...a); push(...c); push(...d); };
-  // one block: bottom at z0, top at z1; Y bounds are functions of z (yLo, yHi) so it can lean
-  const prism = (x0, x1, yLo, yHi, z0, z1) => {
-    const b0 = [x0, yLo(z0), z0], b1 = [x1, yLo(z0), z0], b2 = [x1, yHi(z0), z0], b3 = [x0, yHi(z0), z0];
-    const t0 = [x0, yLo(z1), z1], t1 = [x1, yLo(z1), z1], t2 = [x1, yHi(z1), z1], t3 = [x0, yHi(z1), z1];
+  // a block whose four side bounds are functions of z, so it can lean and taper
+  const prism = (xLo, xHi, yLo, yHi, z0, z1) => {
+    const b0 = [xLo(z0), yLo(z0), z0], b1 = [xHi(z0), yLo(z0), z0], b2 = [xHi(z0), yHi(z0), z0], b3 = [xLo(z0), yHi(z0), z0];
+    const t0 = [xLo(z1), yLo(z1), z1], t1 = [xHi(z1), yLo(z1), z1], t2 = [xHi(z1), yHi(z1), z1], t3 = [xLo(z1), yHi(z1), z1];
     quad(b0, b3, b2, b1); quad(t0, t1, t2, t3);                 // bottom, top
     quad(b0, b1, t1, t0); quad(b1, b2, t2, t1);                 // sides
     quad(b2, b3, t3, t2); quad(b3, b0, t0, t3);
   };
-  prism(-Bx / 2, Bx / 2, () => -By / 2, z => yc(z) - g / 2, 0, Htop);             // front wall (outer face vertical)
-  prism(-Bx / 2, Bx / 2, z => yc(z) + g / 2, () => By / 2, 0, Htop);             // back wall
-  prism(-Bx / 2, -Lx / 2, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, Htop); // left end cap
-  prism( Lx / 2,  Bx / 2, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, Htop); // right end cap
-  prism(-Lx / 2 - e, Lx / 2 + e, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, f); // floor under the slot
+  const nX = z => -outerX(z), pX = z => outerX(z);
+  prism(nX, pX, z => -outerY(z), z => yc(z) - g / 2, 0, Htop);                       // front wall
+  prism(nX, pX, z => yc(z) + g / 2, z => outerY(z), 0, Htop);                        // back wall
+  prism(nX, () => -Lx / 2, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, Htop); // left end cap
+  prism(() => Lx / 2, pX, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, Htop);  // right end cap
+  prism(() => -Lx / 2 - e, () => Lx / 2 + e, z => yc(z) - g / 2 - e, z => yc(z) + g / 2 + e, 0, f); // floor
+
+  const txt = standTextInput.value.trim();
+  if (txt) addStandText(txt, push, quad, { outerX, outerY, By, Htop, Lx, f, pocket });
 
   const arr = new Float32Array(pos);
   const geo = new THREE.BufferGeometry();
@@ -542,6 +561,45 @@ function buildStand() {
   geo.triCount = arr.length / 9;
   geo.standMeta = { dyc, Htop, Bx, By, tmax, pocket, f };
   return geo;
+}
+
+// Raised lettering on the stand's front face. The front face is planar (outerY is linear in z),
+// so we extrude a pad outward along its single face-normal for every "ink" pixel of the text.
+function addStandText(txt, push, quad, o) {
+  const Wn = 160, Hn = 36;
+  stdTxtCanvas.width = Wn; stdTxtCanvas.height = Hn;
+  tctx.fillStyle = '#000'; tctx.fillRect(0, 0, Wn, Hn);
+  tctx.fillStyle = '#fff';
+  tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
+  const font = px => `700 ${px}px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif`;
+  let size = Hn * 0.82; tctx.font = font(size);
+  const maxW = Wn * 0.92, w = tctx.measureText(txt).width;
+  if (w > maxW) { size *= maxW / w; tctx.font = font(size); }
+  tctx.fillText(txt, Wn / 2, Hn / 2);
+  const d = tctx.getImageData(0, 0, Wn, Hn).data;
+
+  const Wt = Math.min(o.Lx, 2 * o.outerX(o.Htop)) * 0.9;     // text width that fits the face
+  const zTop = o.f + o.pocket * 0.74, zBot = o.f + o.pocket * 0.16;
+  const dY = o.By / 2 - o.outerY(o.Htop), dZ = o.Htop, dl = Math.hypot(dY, dZ);
+  const ny = -dZ / dl, nz = dY / dl;                          // outward normal of the front face
+  const padH = 0.6, inset = 0.5;
+  const faceP = (x, z) => [x, -o.outerY(z), z];
+  const cellX = i => -Wt / 2 + (i / Wn) * Wt;
+  const cellZ = j => zTop - (j / Hn) * (zTop - zBot);
+  const pad = (x0, x1, zl, zh) => {
+    const inn = [], out = [];
+    for (const [x, z] of [[x0, zl], [x1, zl], [x1, zh], [x0, zh]]) {
+      const b = faceP(x, z);
+      inn.push([b[0], b[1] - inset * ny, b[2] - inset * nz]);
+      out.push([b[0], b[1] + padH * ny, b[2] + padH * nz]);
+    }
+    quad(inn[0], inn[3], inn[2], inn[1]); quad(out[0], out[1], out[2], out[3]);
+    quad(inn[0], inn[1], out[1], out[0]); quad(inn[1], inn[2], out[2], out[1]);
+    quad(inn[2], inn[3], out[3], out[2]); quad(inn[3], inn[0], out[0], out[3]);
+  };
+  for (let j = 0; j < Hn; j++)
+    for (let i = 0; i < Wn; i++)
+      if (d[(j * Wn + i) * 4] > 128) pad(cellX(i), cellX(i + 1), cellZ(j + 1), cellZ(j));
 }
 
 // ---------- STL (binary) ----------
@@ -621,10 +679,11 @@ function setStand() {
   pivot.add(standMesh);
 
   // lean the disc to match the slot, pivoting about the slot contact so it stays seated
-  const s = Math.tan(STAND_LEAN);
+  const lean = (+ctrls.lean.value) * Math.PI / 180;
+  const s = Math.tan(lean);
   const Sz = m.tmax / 2 - s * m.pocket;     // slot contact point, in scene Z
   discHolder.position.set(0, -m.dyc, Sz);
-  discHolder.rotation.set(-STAND_LEAN, 0, 0);
+  discHolder.rotation.set(-lean, 0, 0);
   if (mesh) mesh.position.set(0, m.dyc, -m.tmax / 2);
 }
 
@@ -683,6 +742,7 @@ Object.keys(ctrls).forEach(k => ctrls[k].addEventListener('input', () => {
   $('vGamma').textContent = (+ctrls.gamma.value).toFixed(1);
   $('vRes').textContent = ['Low', 'Medium', 'High'][+ctrls.res.value];
   $('vClear').textContent = (+ctrls.clear.value).toFixed(2) + ' mm';
+  $('vLean').textContent = ctrls.lean.value + '°';
   exportStandBtn.disabled = !ctrls.stand.checked;
   if (k === 'backlit' && mesh) mesh.material = ctrls.backlit.checked ? matLit : matSolid;
   if (k !== 'backlit') rebuild();
@@ -691,6 +751,11 @@ Object.keys(ctrls).forEach(k => ctrls[k].addEventListener('input', () => {
 textInput.addEventListener('input', () => {
   $('vText').textContent = `${textInput.value.length} / 12`;
   if (srcImage) { renderSource(); rebuild(); }
+});
+
+standTextInput.addEventListener('input', () => {
+  $('vStd').textContent = `${standTextInput.value.length} / 16`;
+  rebuild();   // affects stand geometry only
 });
 
 function downloadSTL(geo, name) {
