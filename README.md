@@ -28,6 +28,7 @@ It's a single self-contained page — no install, no build step.
 | **Invert** | Swap light/dark (use for negatives or dark backgrounds). |
 | **Hanging hoop** | Toggle the bail at the top. Capped so it's never deeper than the rim. |
 | **Display stand** | Enables a second **Download Stand** button — a separate slotted base, sized to the current diameter and thickness, that the disc drops into so it stands upright. |
+| **Stand slot fit** | Slot clearance added to the disc thickness, 0.1–1.0 mm (default 0.4). Lower = tighter grip; raise it if the disc won't seat, lower it if it's wobbly. Tune to your printer. |
 | **Backlit preview** | Simulate the lit-up look in the viewer. |
 
 Portraits and high-contrast photos work best. Busy, low-contrast images turn to mush.
@@ -64,8 +65,8 @@ overlapping solids automatically, so it prints as one piece. If your slicer flag
   Keep PLA away from hot incandescent bulbs (it softens around 60 °C).
 - **With the stand:** the stand is a **separate STL**. Print it on its own — it's already oriented
   base-down, so it needs no supports; normal 0.2 mm layers and ~15–20% infill are fine. Print the
-  ornament flat as above, then drop the disc into the slot (the slot has a ~0.4 mm clearance fit, and
-  the disc wedges on the two end corners so it sits upright). Sit the pair on a windowsill with
+  ornament flat as above, then drop the disc into the slot (clearance is set by the **Stand slot fit**
+  slider, default 0.4 mm; the disc wedges on the two end corners so it sits upright). Sit the pair on a windowsill with
   daylight behind, or in front of an LED tealight, for the backlit glow.
 
 ## How it's built
