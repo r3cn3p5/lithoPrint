@@ -66,7 +66,8 @@ overlapping solids automatically, so it prints as one piece. If your slicer flag
 - **With the stand:** the stand is a **separate STL**. Print it on its own — it's already oriented
   base-down, so it needs no supports; normal 0.2 mm layers and ~15–20% infill are fine. Print the
   ornament flat as above, then drop the disc into the slot (clearance is set by the **Stand slot fit**
-  slider, default 0.4 mm; the disc wedges on the two end corners so it sits upright). Sit the pair on a windowsill with
+  slider, default 0.4 mm; the disc wedges on the two end corners and sits at a slight ~9° backward
+  lean for stability and viewing angle). Sit the pair on a windowsill with
   daylight behind, or in front of an LED tealight, for the backlit glow.
 
 ## How it's built
