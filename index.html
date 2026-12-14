@@ -260,13 +260,15 @@
       </div>
 
       <div class="btns">
-        <button id="export" class="primary" disabled>Download STL</button>
+        <button id="export" class="primary" disabled>Download Ornament</button>
+        <button id="exportStand" disabled>Download Stand</button>
       </div>
 
       <p class="note">
         <b>How it works:</b> brightness becomes thickness — dark areas print thick & block light,
         light areas print thin & glow. Print in white/natural PLA, hang near (not touching) tree
-        lights, and the image appears.
+        lights, and the image appears. Tick <b>Display stand</b> to also get a slotted base —
+        a separate STL you print on its own; the ornament drops into the slot.
       </p>
     </div>
 
@@ -298,7 +300,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 const drop = $('drop'), fileInput = $('file'), thumb = $('thumb');
-const exportBtn = $('export'), hint = $('hint'), statsEl = $('stats'), busy = $('busy');
+const exportBtn = $('export'), exportStandBtn = $('exportStand'), hint = $('hint'), statsEl = $('stats'), busy = $('busy');
 
 const ctrls = {
   dia: $('dia'), tmin: $('tmin'), tmax: $('tmax'), border: $('border'),
@@ -479,28 +481,53 @@ function buildGeometry() {
     }
   }
 
-  // ---------- display stand: a flat-bottomed foot merged into the bottom of the disc ----------
-  // Deep in Z (front-back) for stability so the thin disc stands upright on a surface.
-  if (ctrls.stand.checked) {
-    const W = Math.min(dia * 0.55, 42);                 // width (X)
-    const D = Math.min(Math.max(14, dia * 0.3), 26);    // depth, front-back (Z)
-    const zc = tmax / 2;
-    const x0 = -W / 2, x1 = W / 2;
-    const z0 = zc - D / 2, z1 = zc + D / 2;
-    const y1 = -R + 4;        // top edge overlaps up into the solid disc
-    const y0 = y1 - 10;       // flat resting base
-    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
-               [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
-    const q = (a, b, c, d) => { push(...v[a]); push(...v[b]); push(...v[c]); push(...v[a]); push(...v[c]); push(...v[d]); };
-    q(0, 3, 2, 1); q(4, 5, 6, 7); q(0, 1, 5, 4); q(3, 7, 6, 2); q(0, 4, 7, 3); q(1, 2, 6, 5);
-  }
-
   const arr = new Float32Array(pos);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   geo.computeVertexNormals();
   geo.triCount = arr.length / 9;
   geo.dims = { dia, tmax };
+  return geo;
+}
+
+// ---------- separate slotted stand (the disc drops into the slot) ----------
+// Built in print coordinates: Z is up, base sits on z=0, slot runs along X with the
+// gap along Y. Sized so the disc's circular edge wedges on the two end corners.
+function buildStand() {
+  const dia = +ctrls.dia.value;
+  const R = dia / 2;
+  const tmax = Math.max(+ctrls.tmax.value, +ctrls.tmin.value + 0.2);
+
+  const g = tmax + 0.4;                       // slot gap — clearance fit over disc thickness
+  const Lx = Math.max(dia * 0.55, 20);        // slot length
+  const endW = 8, wallT = 11, f = 3;          // end-cap width, wall thickness, floor thickness
+  const dyc = Math.sqrt(Math.max(R * R - (Lx / 2) * (Lx / 2), 0)); // disc-centre to contact
+  const pocket = (R - dyc) + 4;               // slot depth: disc wedges on corners w/ ~4mm clearance
+  const Htop = f + pocket;                    // wall top height
+  const Bx = Lx + 2 * endW;                   // base width  (X)
+  const By = g + 2 * wallT;                   // base depth  (Y, front-back stability)
+
+  const pos = [];
+  const push = (x, y, z) => pos.push(x, y, z);
+  const e = 0.05;                             // tiny overlaps so the parts fuse as one solid
+  const box = (x0, x1, y0, y1, z0, z1) => {
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+               [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const q = (a, b, c, d) => { push(...v[a]); push(...v[b]); push(...v[c]); push(...v[a]); push(...v[c]); push(...v[d]); };
+    q(0, 3, 2, 1); q(4, 5, 6, 7); q(0, 1, 5, 4); q(3, 7, 6, 2); q(0, 4, 7, 3); q(1, 2, 6, 5);
+  };
+  box(-Bx / 2, Bx / 2, -By / 2, -g / 2, 0, Htop);        // front wall
+  box(-Bx / 2, Bx / 2,  g / 2,  By / 2, 0, Htop);        // back wall
+  box(-Bx / 2, -Lx / 2, -g / 2 - e, g / 2 + e, 0, Htop); // left end cap
+  box( Lx / 2,  Bx / 2, -g / 2 - e, g / 2 + e, 0, Htop); // right end cap
+  box(-Lx / 2 - e, Lx / 2 + e, -g / 2 - e, g / 2 + e, 0, f); // floor under the slot
+
+  const arr = new Float32Array(pos);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  geo.computeVertexNormals();
+  geo.triCount = arr.length / 9;
+  geo.standMeta = { dyc, Htop, Bx, By, tmax };
   return geo;
 }
 
@@ -531,6 +558,8 @@ const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
+const pivot = new THREE.Group();
+scene.add(pivot);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2000);
 camera.position.set(0, -10, 120);
 const controls = new OrbitControls(camera, canvas);
@@ -543,17 +572,31 @@ const backLight = new THREE.PointLight(0xfff2cc, 0, 300); scene.add(backLight);
 
 const matSolid = new THREE.MeshStandardMaterial({ color: 0xf3ede0, roughness: 0.75, metalness: 0.0, side: THREE.DoubleSide, flatShading: false });
 const matLit = new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide, emissive: 0x332200, emissiveIntensity: 0.4, transparent: true, opacity: 0.96 });
+const matStand = new THREE.MeshStandardMaterial({ color: 0x2f6f66, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide });
 
 let mesh = null;
 function setMesh(geo) {
-  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  if (mesh) { pivot.remove(mesh); mesh.geometry.dispose(); }
   mesh = new THREE.Mesh(geo, ctrls.backlit.checked ? matLit : matSolid);
   // geometry sits in the XY plane with +Z thickness toward the camera — already upright & facing us
   mesh.rotation.set(0, 0, 0);
-  scene.add(mesh);
+  pivot.add(mesh);
   const r = geo.dims.dia;
   camera.position.set(0, -2, r * 2.1);
   controls.target.set(0, 0, 0);
+}
+
+let standMesh = null;
+function setStand() {
+  if (standMesh) { pivot.remove(standMesh); standMesh.geometry.dispose(); standMesh = null; }
+  if (!ctrls.stand.checked) return;
+  const geo = buildStand();
+  const m = geo.standMeta;
+  standMesh = new THREE.Mesh(geo, matStand);
+  // print coords (z up) -> scene coords (y up); drop the disc into the slot
+  standMesh.rotation.x = -Math.PI / 2;
+  standMesh.position.set(0, -m.dyc - m.Htop, m.tmax / 2);
+  pivot.add(standMesh);
 }
 
 let spin = true;
@@ -565,7 +608,7 @@ function resize() {
 }
 function animate() {
   resize();
-  if (mesh && spin) mesh.rotation.y += 0.006;
+  if (mesh && spin) pivot.rotation.y += 0.006;
   backLight.intensity = ctrls.backlit.checked ? 2.5 : 0;
   backLight.position.set(0, 0, -40);
   controls.update();
@@ -586,6 +629,7 @@ function rebuild() {
       const t0 = performance.now();
       const geo = buildGeometry();
       setMesh(geo);
+      setStand();
       const t1 = performance.now();
       statsEl.style.display = 'block';
       statsEl.innerHTML = `⌀ <b>${geo.dims.dia} mm</b> · ${geo.dims.tmax.toFixed(1)} mm deep<br>` +
@@ -609,6 +653,7 @@ Object.keys(ctrls).forEach(k => ctrls[k].addEventListener('input', () => {
   $('vBorder').textContent = (+ctrls.border.value).toFixed(1) + ' mm';
   $('vGamma').textContent = (+ctrls.gamma.value).toFixed(1);
   $('vRes').textContent = ['Low', 'Medium', 'High'][+ctrls.res.value];
+  exportStandBtn.disabled = !ctrls.stand.checked;
   if (k === 'backlit' && mesh) mesh.material = ctrls.backlit.checked ? matLit : matSolid;
   if (k !== 'backlit') rebuild();
 }));
@@ -618,16 +663,15 @@ textInput.addEventListener('input', () => {
   if (srcImage) { renderSource(); rebuild(); }
 });
 
-exportBtn.onclick = () => {
-  if (!mesh) return;
-  const geo = buildGeometry();                 // full-res build at export
-  const buf = geometryToSTL(geo);
-  const blob = new Blob([buf], { type: 'application/octet-stream' });
+function downloadSTL(geo, name) {
+  const blob = new Blob([geometryToSTL(geo)], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `ornament_${geo.dims.dia}mm.stl`; a.click();
+  a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+}
+exportBtn.onclick = () => { if (mesh) downloadSTL(buildGeometry(), `ornament_${+ctrls.dia.value}mm.stl`); };
+exportStandBtn.onclick = () => downloadSTL(buildStand(), `stand_${+ctrls.dia.value}mm.stl`);
 </script>
 </body>
 </html>
