@@ -103,6 +103,18 @@
   }
   .field label .val { color: var(--accent); font-family: var(--mono); }
   input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=text] {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-alt);
+    color: var(--text);
+    font-size: 14px;
+    font-family: var(--sans);
+  }
+  input[type=text]::placeholder { color: var(--text-dim); opacity: .7; }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
 
   .row { display: flex; gap: 10px; }
   .row .field { flex: 1; }
@@ -235,9 +247,15 @@
         <input type="range" id="res" min="0" max="2" step="1" value="1">
       </div>
 
+      <div class="field">
+        <label>Caption <span class="val" id="vText">0 / 12</span></label>
+        <input type="text" id="text" maxlength="12" placeholder="e.g. Noël 2026">
+      </div>
+
       <div class="toggles">
         <label class="toggle"><input type="checkbox" id="invert"> Invert</label>
         <label class="toggle"><input type="checkbox" id="hoop" checked> Hanging hoop</label>
+        <label class="toggle"><input type="checkbox" id="stand"> Display stand</label>
         <label class="toggle"><input type="checkbox" id="backlit"> Backlit preview</label>
       </div>
 
@@ -284,8 +302,10 @@ const exportBtn = $('export'), hint = $('hint'), statsEl = $('stats'), busy = $(
 
 const ctrls = {
   dia: $('dia'), tmin: $('tmin'), tmax: $('tmax'), border: $('border'),
-  gamma: $('gamma'), res: $('res'), invert: $('invert'), hoop: $('hoop'), backlit: $('backlit')
+  gamma: $('gamma'), res: $('res'), invert: $('invert'), hoop: $('hoop'),
+  stand: $('stand'), backlit: $('backlit')
 };
+const textInput = $('text');
 
 // ---------- image sampling buffer ----------
 const SRC_N = 700;                 // square luminance buffer size
@@ -294,31 +314,62 @@ const srcCanvas = document.createElement('canvas');
 srcCanvas.width = srcCanvas.height = SRC_N;
 const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
 
+let srcImage = null;
 function loadImage(fileOrUrl) {
   const img = new Image();
   img.onload = () => {
-    thumb.src = img.src; thumb.style.display = 'block';
-    // center-crop "cover" into square buffer
-    const scale = Math.max(SRC_N / img.width, SRC_N / img.height);
-    const w = img.width * scale, h = img.height * scale;
-    sctx.fillStyle = '#fff';
-    sctx.fillRect(0, 0, SRC_N, SRC_N);
-    sctx.drawImage(img, (SRC_N - w) / 2, (SRC_N - h) / 2, w, h);
-    const d = sctx.getImageData(0, 0, SRC_N, SRC_N).data;
-    lum = new Float32Array(SRC_N * SRC_N);
-    for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
-      // Rec.601 luma, premultiply against white for transparency
-      const a = d[p + 3] / 255;
-      const r = d[p] * a + 255 * (1 - a);
-      const g = d[p + 1] * a + 255 * (1 - a);
-      const b = d[p + 2] * a + 255 * (1 - a);
-      lum[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    }
+    srcImage = img;
     exportBtn.disabled = false;
     hint.style.display = 'none';
+    renderSource();
     rebuild();
   };
   img.src = fileOrUrl;
+}
+
+// Composite the photo + caption into the square buffer, then derive the luminance map.
+function renderSource() {
+  sctx.fillStyle = '#fff';
+  sctx.fillRect(0, 0, SRC_N, SRC_N);
+  if (srcImage) {
+    const scale = Math.max(SRC_N / srcImage.width, SRC_N / srcImage.height);  // cover
+    const w = srcImage.width * scale, h = srcImage.height * scale;
+    sctx.drawImage(srcImage, (SRC_N - w) / 2, (SRC_N - h) / 2, w, h);
+  }
+  const txt = textInput.value.trim();
+  if (txt) drawCaption(txt);
+
+  const d = sctx.getImageData(0, 0, SRC_N, SRC_N).data;
+  lum = new Float32Array(SRC_N * SRC_N);
+  for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
+    const a = d[p + 3] / 255;                      // premultiply against white
+    const r = d[p] * a + 255 * (1 - a);
+    const g = d[p + 1] * a + 255 * (1 - a);
+    const b = d[p + 2] * a + 255 * (1 - a);
+    lum[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  }
+  thumb.src = srcCanvas.toDataURL();
+  thumb.style.display = 'block';
+}
+
+// Caption near the bottom of the image: dark fill (prints thick) with a white halo
+// (prints thin) so it stays legible against any background when backlit.
+function drawCaption(txt) {
+  const cx = SRC_N / 2, cy = SRC_N * 0.82, maxW = SRC_N * 0.72;
+  const font = s => `700 ${s}px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif`;
+  let size = SRC_N * 0.12;
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.font = font(size);
+  const w = sctx.measureText(txt).width;
+  if (w > maxW) { size *= maxW / w; sctx.font = font(size); }   // shrink to fit the disc
+  sctx.lineJoin = 'round';
+  sctx.miterLimit = 2;
+  sctx.lineWidth = size * 0.22;
+  sctx.strokeStyle = '#ffffff';
+  sctx.strokeText(txt, cx, cy);
+  sctx.fillStyle = '#141414';
+  sctx.fillText(txt, cx, cy);
 }
 
 function sampleLum(nx, ny) {       // nx,ny in [-1,1]
@@ -426,6 +477,22 @@ function buildGeometry() {
         push(...p00); push(...p11); push(...p01);
       }
     }
+  }
+
+  // ---------- display stand: a flat-bottomed foot merged into the bottom of the disc ----------
+  // Deep in Z (front-back) for stability so the thin disc stands upright on a surface.
+  if (ctrls.stand.checked) {
+    const W = Math.min(dia * 0.55, 42);                 // width (X)
+    const D = Math.min(Math.max(14, dia * 0.3), 26);    // depth, front-back (Z)
+    const zc = tmax / 2;
+    const x0 = -W / 2, x1 = W / 2;
+    const z0 = zc - D / 2, z1 = zc + D / 2;
+    const y1 = -R + 4;        // top edge overlaps up into the solid disc
+    const y0 = y1 - 10;       // flat resting base
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+               [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+    const q = (a, b, c, d) => { push(...v[a]); push(...v[b]); push(...v[c]); push(...v[a]); push(...v[c]); push(...v[d]); };
+    q(0, 3, 2, 1); q(4, 5, 6, 7); q(0, 1, 5, 4); q(3, 7, 6, 2); q(0, 4, 7, 3); q(1, 2, 6, 5);
   }
 
   const arr = new Float32Array(pos);
@@ -545,6 +612,11 @@ Object.keys(ctrls).forEach(k => ctrls[k].addEventListener('input', () => {
   if (k === 'backlit' && mesh) mesh.material = ctrls.backlit.checked ? matLit : matSolid;
   if (k !== 'backlit') rebuild();
 }));
+
+textInput.addEventListener('input', () => {
+  $('vText').textContent = `${textInput.value.length} / 12`;
+  if (srcImage) { renderSource(); rebuild(); }
+});
 
 exportBtn.onclick = () => {
   if (!mesh) return;

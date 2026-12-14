@@ -24,8 +24,10 @@ It's a single self-contained page — no install, no build step.
 | **Rim width** | Solid border frame around the disc for strength. |
 | **Contrast (γ)** | Gamma curve on brightness. <1 brightens midtones, >1 deepens them. |
 | **Detail** | Mesh resolution (Low / Medium / High). Higher = sharper, bigger file. |
+| **Caption** | Up to 12 characters rendered into the lower photo (dark text with a white halo, so it stays legible on any background). It's part of the lithophane — it shows when backlit. |
 | **Invert** | Swap light/dark (use for negatives or dark backgrounds). |
 | **Hanging hoop** | Toggle the bail at the top. Capped so it's never deeper than the rim. |
+| **Display stand** | Add a flat-bottomed foot so the ornament stands upright on a shelf or windowsill. |
 | **Backlit preview** | Simulate the lit-up look in the viewer. |
 
 Portraits and high-contrast photos work best. Busy, low-contrast images turn to mush.
@@ -60,6 +62,9 @@ overlapping solids automatically, so it prints as one piece. If your slicer flag
   hangs with the image toward the viewer.
 - Hang it **near, not touching**, the tree lights. LED fairy lights are ideal — low heat, even glow.
   Keep PLA away from hot incandescent bulbs (it softens around 60 °C).
+- **With the stand:** sit it on a windowsill (daylight behind) or in front of an LED tealight for the
+  backlit glow. If you enable the stand, print the model standing on its foot (base flat on the bed)
+  so the base needs no supports — this also prints the image vertically, which works well.
 
 ## How it's built
 
