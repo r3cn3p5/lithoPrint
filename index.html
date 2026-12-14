@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lithophane Ornament Maker</title>
+<style>
+  :root {
+    --bg: #0b1622;
+    --bg-alt: #101f30;
+    --panel: #142639;
+    --panel-alt: #1a3145;
+    --border: #24405a;
+    --text: #eaf2fa;
+    --text-dim: #9db4c9;
+    --accent: #2fb8a6;
+    --accent-dim: #1f8577;
+    --danger: #e2607a;
+    --success: #4fd68c;
+    --warn: #e8b84b;
+    --radius: 14px;
+    --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 15% 0%, #123047 0%, transparent 55%),
+      radial-gradient(circle at 85% 100%, #0f2a3a 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    padding: 24px;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    letter-spacing: 0.3px;
+  }
+  h1 .spark { color: var(--accent); }
+  .sub {
+    margin: 0 0 20px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: linear-gradient(180deg, var(--panel), var(--bg-alt));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .drop {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    text-align: center;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    font-size: 13px;
+  }
+  .drop:hover, .drop.over {
+    border-color: var(--accent);
+    background: rgba(47,184,166,.06);
+    color: var(--text);
+  }
+  .drop strong { color: var(--accent); }
+  #thumb {
+    margin-top: 12px;
+    width: 100%;
+    border-radius: 10px;
+    display: none;
+    border: 1px solid var(--border);
+  }
+
+  .field { margin-top: 16px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  .field label .val { color: var(--accent); font-family: var(--mono); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  .row { display: flex; gap: 10px; }
+  .row .field { flex: 1; }
+
+  .toggles { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .toggle { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  .btns { display: flex; gap: 10px; margin-top: 20px; }
+  button {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+  }
+  button:hover { background: #22415c; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #042522; }
+  button.primary:hover { background: #38cbb7; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  #viewWrap {
+    position: relative;
+    min-height: 480px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #16314a 0%, #0a131d 80%);
+    border: 1px solid var(--border);
+  }
+  #view { width: 100%; height: 100%; display: block; }
+  #hint {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%,-50%);
+    color: var(--text-dim);
+    font-size: 14px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .stats {
+    position: absolute;
+    left: 12px; bottom: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    background: rgba(10,19,29,.65);
+    padding: 7px 10px;
+    border-radius: 8px;
+    line-height: 1.5;
+  }
+  .stats b { color: var(--accent); }
+  .viewbtns {
+    position: absolute;
+    right: 12px; top: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .viewbtns button {
+    flex: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .viewbtns button.on { background: var(--accent); color: #042522; border-color: var(--accent); }
+  .note { font-size: 11px; color: var(--text-dim); margin-top: 14px; line-height: 1.5; }
+  .busy {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,19,29,.55);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <h1><span class="spark">❄</span> Lithophane Ornament Maker</h1>
+  <p class="sub">Turn a photo into a round, backlit Christmas-tree ornament — ready to 3D print as an STL.</p>
+
+  <div class="layout">
+    <!-- Controls -->
+    <div class="panel">
+      <div class="drop" id="drop">
+        <div><strong>Click to choose</strong> or drop an image</div>
+        <div style="margin-top:4px;opacity:.7">PNG / JPG — portraits & high-contrast photos work best</div>
+        <img id="thumb" alt="preview">
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+
+      <div class="row">
+        <div class="field">
+          <label>Diameter <span class="val" id="vDia">60 mm</span></label>
+          <input type="range" id="dia" min="30" max="120" step="1" value="60">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Min thick <span class="val" id="vMin">0.8 mm</span></label>
+          <input type="range" id="tmin" min="0.4" max="2" step="0.1" value="0.8">
+        </div>
+        <div class="field">
+          <label>Max thick <span class="val" id="vMax">3.0 mm</span></label>
+          <input type="range" id="tmax" min="1.5" max="6" step="0.1" value="3">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Rim width <span class="val" id="vBorder">2.0 mm</span></label>
+          <input type="range" id="border" min="0" max="6" step="0.5" value="2">
+        </div>
+        <div class="field">
+          <label>Contrast (γ) <span class="val" id="vGamma">1.0</span></label>
+          <input type="range" id="gamma" min="0.4" max="2.5" step="0.1" value="1">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Detail / resolution <span class="val" id="vRes">Medium</span></label>
+        <input type="range" id="res" min="0" max="2" step="1" value="1">
+      </div>
+
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="invert"> Invert</label>
+        <label class="toggle"><input type="checkbox" id="hoop" checked> Hanging hoop</label>
+        <label class="toggle"><input type="checkbox" id="backlit"> Backlit preview</label>
+      </div>
+
+      <div class="btns">
+        <button id="export" class="primary" disabled>Download STL</button>
+      </div>
+
+      <p class="note">
+        <b>How it works:</b> brightness becomes thickness — dark areas print thick & block light,
+        light areas print thin & glow. Print in white/natural PLA, hang near (not touching) tree
+        lights, and the image appears.
+      </p>
+    </div>
+
+    <!-- Viewer -->
+    <div id="viewWrap">
+      <canvas id="view"></canvas>
+      <div id="hint">Load an image to see your ornament</div>
+      <div class="viewbtns">
+        <button id="spin" class="on">Auto-spin</button>
+      </div>
+      <div class="stats" id="stats" style="display:none"></div>
+      <div class="busy" id="busy">Building mesh…</div>
+    </div>
+  </div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const drop = $('drop'), fileInput = $('file'), thumb = $('thumb');
+const exportBtn = $('export'), hint = $('hint'), statsEl = $('stats'), busy = $('busy');
+
+const ctrls = {
+  dia: $('dia'), tmin: $('tmin'), tmax: $('tmax'), border: $('border'),
+  gamma: $('gamma'), res: $('res'), invert: $('invert'), hoop: $('hoop'), backlit: $('backlit')
+};
+
+// ---------- image sampling buffer ----------
+const SRC_N = 700;                 // square luminance buffer size
+let lum = null;                    // Float32Array SRC_N*SRC_N, 0..1
+const srcCanvas = document.createElement('canvas');
+srcCanvas.width = srcCanvas.height = SRC_N;
+const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+
+function loadImage(fileOrUrl) {
+  const img = new Image();
+  img.onload = () => {
+    thumb.src = img.src; thumb.style.display = 'block';
+    // center-crop "cover" into square buffer
+    const scale = Math.max(SRC_N / img.width, SRC_N / img.height);
+    const w = img.width * scale, h = img.height * scale;
+    sctx.fillStyle = '#fff';
+    sctx.fillRect(0, 0, SRC_N, SRC_N);
+    sctx.drawImage(img, (SRC_N - w) / 2, (SRC_N - h) / 2, w, h);
+    const d = sctx.getImageData(0, 0, SRC_N, SRC_N).data;
+    lum = new Float32Array(SRC_N * SRC_N);
+    for (let i = 0, p = 0; i < lum.length; i++, p += 4) {
+      // Rec.601 luma, premultiply against white for transparency
+      const a = d[p + 3] / 255;
+      const r = d[p] * a + 255 * (1 - a);
+      const g = d[p + 1] * a + 255 * (1 - a);
+      const b = d[p + 2] * a + 255 * (1 - a);
+      lum[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    }
+    exportBtn.disabled = false;
+    hint.style.display = 'none';
+    rebuild();
+  };
+  img.src = fileOrUrl;
+}
+
+function sampleLum(nx, ny) {       // nx,ny in [-1,1]
+  const fx = (nx * 0.5 + 0.5) * (SRC_N - 1);
+  const fy = (0.5 - ny * 0.5) * (SRC_N - 1);
+  const x0 = Math.floor(fx), y0 = Math.floor(fy);
+  const x1 = Math.min(x0 + 1, SRC_N - 1), y1 = Math.min(y0 + 1, SRC_N - 1);
+  const tx = fx - x0, ty = fy - y0;
+  const a = lum[y0 * SRC_N + x0], b = lum[y0 * SRC_N + x1];
+  const c = lum[y1 * SRC_N + x0], e = lum[y1 * SRC_N + x1];
+  return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + e * tx) * ty;
+}
+
+// ---------- geometry ----------
+// Build a watertight round lithophane disc on a radial grid + optional hoop torus.
+function buildGeometry() {
+  const dia = +ctrls.dia.value;
+  const R = dia / 2;
+  const tmin = +ctrls.tmin.value;
+  const tmax = Math.max(+ctrls.tmax.value, tmin + 0.2);
+  const border = +ctrls.border.value;
+  const gamma = +ctrls.gamma.value;
+  const invert = ctrls.invert.checked;
+  const Ri = Math.max(R - border, R * 0.1);   // inner radius that holds the image
+
+  const resLevel = +ctrls.res.value;           // 0,1,2
+  const nA = [160, 260, 400][resLevel];         // angular divisions
+  const nR = [90, 150, 230][resLevel];          // radial divisions
+
+  const pos = [];                               // flat triangle vertices
+  const push = (x, y, z) => pos.push(x, y, z);
+
+  const thickness = (r, theta) => {
+    if (r >= Ri) return tmax;                    // solid rim
+    const nx = (r / Ri) * Math.cos(theta);
+    const ny = (r / Ri) * Math.sin(theta);
+    let b = sampleLum(nx, ny);
+    b = Math.pow(b, gamma);
+    if (invert) b = 1 - b;
+    return tmin + (1 - b) * (tmax - tmin);       // dark -> thick
+  };
+
+  // precompute ring vertices (top z + xy) for r index 0..nR, angle 0..nA-1
+  const cos = new Float32Array(nA), sin = new Float32Array(nA);
+  for (let j = 0; j < nA; j++) { const t = 2 * Math.PI * j / nA; cos[j] = Math.cos(t); sin[j] = Math.sin(t); }
+
+  const rx = (i, j) => (R * i / nR) * cos[j];
+  const ry = (i, j) => (R * i / nR) * sin[j];
+  const tz = (i, j) => thickness(R * i / nR, 2 * Math.PI * j / nA);
+
+  // center thickness (single point)
+  const czTop = thickness(0, 0);
+
+  for (let i = 0; i < nR; i++) {
+    for (let j = 0; j < nA; j++) {
+      const j2 = (j + 1) % nA;
+      if (i === 0) {
+        // center fan: top (up normal) + bottom (down normal)
+        push(0, 0, czTop); push(rx(1, j), ry(1, j), tz(1, j)); push(rx(1, j2), ry(1, j2), tz(1, j2));
+        push(0, 0, 0);     push(rx(1, j2), ry(1, j2), 0);      push(rx(1, j), ry(1, j), 0);
+        continue;
+      }
+      // TOP surface quad (up)
+      const ax = rx(i, j),  ay = ry(i, j),  az = tz(i, j);
+      const bx = rx(i, j2), by = ry(i, j2), bz = tz(i, j2);
+      const cx = rx(i + 1, j2), cy = ry(i + 1, j2), cz = tz(i + 1, j2);
+      const dx = rx(i + 1, j),  dy = ry(i + 1, j),  dz = tz(i + 1, j);
+      push(ax, ay, az); push(bx, by, bz); push(cx, cy, cz);
+      push(ax, ay, az); push(cx, cy, cz); push(dx, dy, dz);
+      // BOTTOM surface quad (down) — reverse winding, z=0
+      push(ax, ay, 0); push(cx, cy, 0); push(bx, by, 0);
+      push(ax, ay, 0); push(dx, dy, 0); push(cx, cy, 0);
+    }
+  }
+
+  // outer side wall at i = nR (height tmax everywhere because rim)
+  for (let j = 0; j < nA; j++) {
+    const j2 = (j + 1) % nA;
+    const ax = rx(nR, j),  ay = ry(nR, j);
+    const bx = rx(nR, j2), by = ry(nR, j2);
+    const hj = tz(nR, j), hj2 = tz(nR, j2);
+    // outward normal
+    push(ax, ay, 0);  push(bx, by, 0);  push(bx, by, hj2);
+    push(ax, ay, 0);  push(bx, by, hj2); push(ax, ay, hj);
+  }
+
+  // ---------- hoop (torus), coplanar with the disc so it hangs face-forward ----------
+  // Loop lies in the XY plane and pokes out the top; hole axis is Z (perpendicular to the
+  // face) so a string/hook threads through and the ornament hangs with its image facing out.
+  if (ctrls.hoop.checked) {
+    const Rm = Math.max(3, dia * 0.07);    // loop radius
+    // tube radius: capped at tmax/2 so the hoop is never deeper than the rim (stays flush)
+    const rm = Math.min(Math.max(1.1, dia * 0.025), tmax / 2);
+    const Cx = 0, Cy = R - 0.6, Cz = tmax / 2;  // centered in depth, overlaps into the rim
+    const su = 56, sv = 18;
+    const tp = (u, v) => {
+      const au = 2 * Math.PI * u / su, av = 2 * Math.PI * v / sv;
+      const rr = Rm + rm * Math.cos(av);
+      return [Cx + rr * Math.cos(au), Cy + rr * Math.sin(au), Cz + rm * Math.sin(av)];
+    };
+    for (let u = 0; u < su; u++) {
+      for (let v = 0; v < sv; v++) {
+        const p00 = tp(u, v), p10 = tp(u + 1, v), p11 = tp(u + 1, v + 1), p01 = tp(u, v + 1);
+        push(...p00); push(...p10); push(...p11);
+        push(...p00); push(...p11); push(...p01);
+      }
+    }
+  }
+
+  const arr = new Float32Array(pos);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  geo.computeVertexNormals();
+  geo.triCount = arr.length / 9;
+  geo.dims = { dia, tmax };
+  return geo;
+}
+
+// ---------- STL (binary) ----------
+function geometryToSTL(geo) {
+  const p = geo.getAttribute('position').array;
+  const nTri = p.length / 9;
+  const buf = new ArrayBuffer(84 + nTri * 50);
+  const dv = new DataView(buf);
+  dv.setUint32(80, nTri, true);
+  let o = 84;
+  const nrm = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  for (let i = 0; i < nTri; i++) {
+    const k = i * 9;
+    a.set(p[k], p[k + 1], p[k + 2]);
+    b.set(p[k + 3], p[k + 4], p[k + 5]);
+    c.set(p[k + 6], p[k + 7], p[k + 8]);
+    ab.subVectors(b, a); ac.subVectors(c, a); nrm.crossVectors(ab, ac).normalize();
+    dv.setFloat32(o, nrm.x, true); dv.setFloat32(o + 4, nrm.y, true); dv.setFloat32(o + 8, nrm.z, true); o += 12;
+    for (let v = 0; v < 9; v++) { dv.setFloat32(o, p[k + v], true); o += 4; }
+    dv.setUint16(o, 0, true); o += 2;
+  }
+  return buf;
+}
+
+// ---------- Three.js scene ----------
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2000);
+camera.position.set(0, -10, 120);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(40, -60, 90); scene.add(key);
+const fill = new THREE.DirectionalLight(0x88bbff, 0.8); fill.position.set(-50, 40, -40); scene.add(fill);
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const backLight = new THREE.PointLight(0xfff2cc, 0, 300); scene.add(backLight);
+
+const matSolid = new THREE.MeshStandardMaterial({ color: 0xf3ede0, roughness: 0.75, metalness: 0.0, side: THREE.DoubleSide, flatShading: false });
+const matLit = new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide, emissive: 0x332200, emissiveIntensity: 0.4, transparent: true, opacity: 0.96 });
+
+let mesh = null;
+function setMesh(geo) {
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  mesh = new THREE.Mesh(geo, ctrls.backlit.checked ? matLit : matSolid);
+  // geometry sits in the XY plane with +Z thickness toward the camera — already upright & facing us
+  mesh.rotation.set(0, 0, 0);
+  scene.add(mesh);
+  const r = geo.dims.dia;
+  camera.position.set(0, -2, r * 2.1);
+  controls.target.set(0, 0, 0);
+}
+
+let spin = true;
+$('spin').onclick = (e) => { spin = !spin; e.target.classList.toggle('on', spin); };
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight || 480;
+  if (canvas.width !== w || canvas.height !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+}
+function animate() {
+  resize();
+  if (mesh && spin) mesh.rotation.y += 0.006;
+  backLight.intensity = ctrls.backlit.checked ? 2.5 : 0;
+  backLight.position.set(0, 0, -40);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+// ---------- rebuild pipeline (debounced) ----------
+let timer = null, building = false;
+function rebuild() {
+  if (!lum) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (building) { rebuild(); return; }
+    building = true; busy.style.display = 'flex';
+    requestAnimationFrame(() => {
+      const t0 = performance.now();
+      const geo = buildGeometry();
+      setMesh(geo);
+      const t1 = performance.now();
+      statsEl.style.display = 'block';
+      statsEl.innerHTML = `⌀ <b>${geo.dims.dia} mm</b> · ${geo.dims.tmax.toFixed(1)} mm deep<br>` +
+        `<b>${geo.triCount.toLocaleString()}</b> triangles · ${(t1 - t0).toFixed(0)} ms`;
+      busy.style.display = 'none'; building = false;
+    });
+  }, 120);
+}
+
+// ---------- events ----------
+drop.onclick = () => fileInput.click();
+fileInput.onchange = e => { if (e.target.files[0]) loadImage(URL.createObjectURL(e.target.files[0])); };
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadImage(URL.createObjectURL(f)); });
+
+Object.keys(ctrls).forEach(k => ctrls[k].addEventListener('input', () => {
+  $('vDia').textContent = ctrls.dia.value + ' mm';
+  $('vMin').textContent = (+ctrls.tmin.value).toFixed(1) + ' mm';
+  $('vMax').textContent = (+ctrls.tmax.value).toFixed(1) + ' mm';
+  $('vBorder').textContent = (+ctrls.border.value).toFixed(1) + ' mm';
+  $('vGamma').textContent = (+ctrls.gamma.value).toFixed(1);
+  $('vRes').textContent = ['Low', 'Medium', 'High'][+ctrls.res.value];
+  if (k === 'backlit' && mesh) mesh.material = ctrls.backlit.checked ? matLit : matSolid;
+  if (k !== 'backlit') rebuild();
+}));
+
+exportBtn.onclick = () => {
+  if (!mesh) return;
+  const geo = buildGeometry();                 // full-res build at export
+  const buf = geometryToSTL(geo);
+  const blob = new Blob([buf], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `ornament_${geo.dims.dia}mm.stl`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+</script>
+</body>
+</html>
